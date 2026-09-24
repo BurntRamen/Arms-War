@@ -39,6 +39,13 @@ let musicAudio = null;
 let activeMusicTheme = "";
 let roomStream = null;
 let roomStreamKey = "";
+const babylonStage = {
+  canvas: null,
+  engine: null,
+  scene: null,
+  dynamicMeshes: [],
+  materials: {}
+};
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -60,6 +67,17 @@ function loadCampaignProgress() {
 
 function saveCampaignProgress() {
   localStorage.setItem("armswar_campaign_progress", JSON.stringify(state.campaignProgress));
+}
+
+function factionStageColors(factionId = "neutral") {
+  const colors = {
+    rumin: { accent: "#fb7185", second: "#38d6ff", ground: "#220b18" },
+    sheen: { accent: "#34d399", second: "#67e8f9", ground: "#062417" },
+    frumo: { accent: "#22d3ee", second: "#93c5fd", ground: "#051f3c" },
+    bizi: { accent: "#facc15", second: "#38d6ff", ground: "#19143a" },
+    neutral: { accent: "#38d6ff", second: "#a78bfa", ground: "#07111f" }
+  };
+  return colors[factionId] || colors.neutral;
 }
 
 const MENU_FACTIONS = [
@@ -901,6 +919,172 @@ function fightResultsSummary(room) {
   </div>`;
 }
 
+function babylonFightStage(room) {
+  const stageLabel = room.phase === "fightBet"
+    ? "Wager phase"
+    : room.phase === "fightPlace"
+      ? "Place cards"
+      : room.phase === "fightAbility"
+        ? "Commander abilities"
+        : room.phase === "fightResults"
+          ? "Results reveal"
+          : "Battle table";
+  return `<section class="babylon-stage-shell" aria-label="3D Arms War battle table">
+    <div class="babylon-stage-topline">
+      <span>Battle Engine</span>
+      <strong>${stageLabel}</strong>
+    </div>
+    <canvas id="babylonStage" class="babylon-stage" aria-label="3D lane view"></canvas>
+    <div class="babylon-stage-fallback">
+      Babylon battlefield loading. The tactical lane controls below remain playable.
+    </div>
+  </section>`;
+}
+
+function hexToColor3(hex) {
+  if (!window.BABYLON) return null;
+  const clean = String(hex || "#38d6ff").replace("#", "");
+  const value = parseInt(clean.length === 3 ? clean.split("").map((part) => part + part).join("") : clean, 16);
+  return new BABYLON.Color3(((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255);
+}
+
+function disposeBabylonDynamicMeshes() {
+  while (babylonStage.dynamicMeshes.length) {
+    const mesh = babylonStage.dynamicMeshes.pop();
+    if (mesh && !mesh.isDisposed()) mesh.dispose(false, true);
+  }
+}
+
+function makeBabylonMaterial(name, color, emissive = 0.18, alpha = 1) {
+  const scene = babylonStage.scene;
+  if (!scene || !window.BABYLON) return null;
+  const key = `${name}-${color}-${emissive}-${alpha}`;
+  if (babylonStage.materials[key]) return babylonStage.materials[key];
+  const material = new BABYLON.StandardMaterial(key, scene);
+  const base = hexToColor3(color);
+  material.diffuseColor = base;
+  material.emissiveColor = base.scale(emissive);
+  material.specularColor = new BABYLON.Color3(0.2, 0.32, 0.42);
+  material.alpha = alpha;
+  babylonStage.materials[key] = material;
+  return material;
+}
+
+function makeTextPlane(name, text, width, height, position, color, background = "rgba(3, 9, 18, 0.86)") {
+  const scene = babylonStage.scene;
+  if (!scene || !window.BABYLON) return null;
+  const texture = new BABYLON.DynamicTexture(`${name}-texture`, { width: 512, height: 256 }, scene, false);
+  const context = texture.getContext();
+  context.clearRect(0, 0, 512, 256);
+  context.fillStyle = background;
+  context.fillRect(0, 0, 512, 256);
+  context.strokeStyle = color;
+  context.lineWidth = 8;
+  context.strokeRect(10, 10, 492, 236);
+  context.fillStyle = color;
+  context.font = "bold 44px Segoe UI, Arial, sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  const safeText = String(text || "").slice(0, 22);
+  context.fillText(safeText, 256, 128, 458);
+  texture.update();
+  const material = new BABYLON.StandardMaterial(`${name}-material`, scene);
+  material.diffuseTexture = texture;
+  material.emissiveColor = hexToColor3(color).scale(0.55);
+  material.specularColor = new BABYLON.Color3(0, 0, 0);
+  material.backFaceCulling = false;
+  const plane = BABYLON.MeshBuilder.CreatePlane(name, { width, height }, scene);
+  plane.position = position;
+  plane.rotation.x = Math.PI / 2;
+  plane.material = material;
+  babylonStage.dynamicMeshes.push(plane);
+  return plane;
+}
+
+function createBabylonStage(canvas) {
+  if (!window.BABYLON || !canvas) return false;
+  babylonStage.canvas = canvas;
+  babylonStage.engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
+  babylonStage.scene = new BABYLON.Scene(babylonStage.engine);
+  babylonStage.scene.clearColor = new BABYLON.Color4(0.01, 0.03, 0.07, 1);
+  const camera = new BABYLON.ArcRotateCamera("arms-war-camera", -Math.PI / 2, Math.PI / 3.2, 7.2, new BABYLON.Vector3(0, 0, 0), babylonStage.scene);
+  camera.attachControl(canvas, true);
+  camera.lowerRadiusLimit = 5.4;
+  camera.upperRadiusLimit = 9;
+  camera.wheelPrecision = 70;
+  new BABYLON.HemisphericLight("hud-ambient", new BABYLON.Vector3(0, 1, 0), babylonStage.scene).intensity = 0.9;
+  const keyLight = new BABYLON.PointLight("hud-key", new BABYLON.Vector3(0, 4, -3), babylonStage.scene);
+  keyLight.intensity = 0.7;
+  const table = BABYLON.MeshBuilder.CreateBox("arms-war-table", { width: 6.8, height: 0.16, depth: 4.5 }, babylonStage.scene);
+  table.position.y = -0.12;
+  table.material = makeBabylonMaterial("table", "#06111f", 0.08);
+  babylonStage.scene.onPointerObservable.add((pointerInfo) => {
+    if (pointerInfo.type !== BABYLON.PointerEventTypes.POINTERPICK) return;
+    const lane = pointerInfo.pickInfo?.pickedMesh?.metadata?.lane;
+    if (lane == null || state.room?.phase !== "fightPlace" || !selectedFightCardId) return;
+    const cardId = selectedFightCardId;
+    selectedFightCardId = "";
+    act("/api/place-fight-card", { lane, cardId });
+  });
+  babylonStage.engine.runRenderLoop(() => babylonStage.scene?.render());
+  window.addEventListener("resize", () => babylonStage.engine?.resize());
+  return true;
+}
+
+function syncBabylonStage() {
+  const canvas = document.getElementById("babylonStage");
+  if (!canvas || !state.room || state.room.phase === "lobby") {
+    if (babylonStage.engine) {
+      babylonStage.engine.dispose();
+      babylonStage.canvas = null;
+      babylonStage.engine = null;
+      babylonStage.scene = null;
+      babylonStage.dynamicMeshes = [];
+      babylonStage.materials = {};
+    }
+    return;
+  }
+  if (!window.BABYLON) return;
+  if (babylonStage.canvas !== canvas || !babylonStage.engine || !babylonStage.scene) {
+    if (babylonStage.engine) babylonStage.engine.dispose();
+    babylonStage.dynamicMeshes = [];
+    babylonStage.materials = {};
+    if (!createBabylonStage(canvas)) return;
+  }
+  const room = state.room;
+  const colors = factionStageColors(factionThemeId());
+  disposeBabylonDynamicMeshes();
+  const scene = babylonStage.scene;
+  const laneXs = [-2.15, 0, 2.15];
+  const players = joinedPlayers(room);
+  const zPositions = [-1.45, 1.45, -0.48, 0.48];
+  laneXs.forEach((x, lane) => {
+    const resultLane = room.fight?.results?.lanes?.find((entry) => entry.lane === lane);
+    const laneWonByMe = resultLane?.winners?.includes(room.you);
+    const railColor = laneWonByMe ? "#34d399" : colors.accent;
+    const rail = BABYLON.MeshBuilder.CreateBox(`lane-${lane}-rail`, { width: 1.72, height: 0.05, depth: 3.75 }, scene);
+    rail.position = new BABYLON.Vector3(x, 0.02, 0);
+    rail.metadata = { lane };
+    rail.material = makeBabylonMaterial(`lane-${lane}`, railColor, 0.4, 0.58);
+    babylonStage.dynamicMeshes.push(rail);
+    makeTextPlane(`lane-${lane}-label`, `LANE ${lane + 1}`, 1.42, 0.36, new BABYLON.Vector3(x, 0.09, -2.03), railColor, "rgba(3, 9, 18, 0.68)");
+    players.forEach((player, index) => {
+      const card = player.fightLanes?.[lane];
+      const isMe = player.seat === room.you;
+      const hidden = room.phase === "fightPlace" && card && (!isMe || card.hidden);
+      const label = card ? (hidden ? `P${player.seat} HIDDEN` : `P${player.seat} ${cardLabel(card)}`) : `P${player.seat} OPEN`;
+      const resultCard = resultLane?.cards?.find((entry) => entry.seat === player.seat);
+      const wonLane = resultLane?.winners?.includes(player.seat);
+      const cardColor = wonLane ? "#34d399" : isMe ? colors.accent : colors.second;
+      const cardZ = zPositions[index] ?? (index % 2 ? 1.35 : -1.35);
+      const plane = makeTextPlane(`lane-${lane}-p${player.seat}`, resultCard ? `${label} ${resultCard.value}` : label, 1.26, 0.72, new BABYLON.Vector3(x, 0.18 + index * 0.012, cardZ), cardColor, hidden ? "rgba(7, 17, 31, 0.96)" : "rgba(10, 24, 38, 0.9)");
+      if (plane) plane.metadata = { lane };
+    });
+  });
+  const active = room.players?.[room.activePlayer];
+  makeTextPlane("stage-status", `${phaseLabel(room)}${active ? ` | P${active.seat}` : ""}`, 3.8, 0.42, new BABYLON.Vector3(0, 0.25, 2.35), colors.accent, "rgba(3, 9, 18, 0.82)");
+}
+
 function opponentAbilitiesPanel(room) {
   if (!state.showOpponentAbilities) return "";
   const opponents = joinedPlayers(room).filter((player) => player.seat !== room.you && player.faction);
@@ -1188,11 +1372,11 @@ function fightBoard() {
   const canPlaceSelected = room.phase === "fightPlace" && selectedFightCardId;
   const showFightSlots = room.phase === "fightPlace" || room.phase === "fightAbility" || room.phase === "fightResults";
   if (!showFightSlots) {
-    return `<div class="lanes">${[0, 1, 2]
+    return `${babylonFightStage(room)}<div class="lanes">${[0, 1, 2]
       .map((lane) => `<div class="lane idle-lane"><div class="lane-title">Lane ${lane + 1}</div><div class="empty-slot">No fight card</div></div>`)
       .join("")}</div>`;
   }
-  return `<div class="lanes">${[0, 1, 2]
+  return `${babylonFightStage(room)}<div class="lanes">${[0, 1, 2]
     .map(
       (lane) => `<div class="lane ${canPlaceSelected && !room.players[room.you]?.fightLanes[lane] ? "lane-target" : ""}" data-action="place-lane" data-lane="${lane}">
         <div class="lane-title">Lane ${lane + 1}</div>
@@ -1390,6 +1574,7 @@ function game() {
 
 function render() {
   app.innerHTML = state.room ? (state.room.phase === "lobby" ? lobbyScreen() : game()) : state.showCampaign ? campaignScreen() : menu();
+  requestAnimationFrame(syncBabylonStage);
 }
 
 let selectedFightCardId = "";

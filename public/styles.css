@@ -893,6 +893,93 @@ select {
   flex-direction: column;
 }
 
+.babylon-stage-shell {
+  position: relative;
+  display: grid;
+  min-height: clamp(260px, 38vh, 430px);
+  margin: 8px 0 10px;
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #38d6ff) 54%, rgba(125, 211, 252, 0.22));
+  border-radius: 8px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--theme-accent, #38d6ff) 24%, transparent), transparent 36%),
+    linear-gradient(180deg, rgba(3, 9, 18, 0.74), rgba(3, 9, 18, 0.96));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 0 34px color-mix(in srgb, var(--theme-accent, #38d6ff) 18%, transparent);
+}
+
+.babylon-stage-shell::before,
+.babylon-stage-shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.babylon-stage-shell::before {
+  background:
+    repeating-linear-gradient(90deg, rgba(125, 211, 252, 0.1) 0 1px, transparent 1px 44px),
+    repeating-linear-gradient(0deg, rgba(125, 211, 252, 0.06) 0 1px, transparent 1px 34px);
+  mix-blend-mode: screen;
+  opacity: 0.4;
+}
+
+.babylon-stage-shell::after {
+  box-shadow: inset 0 0 60px rgba(3, 9, 18, 0.82), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+.babylon-stage-topline {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid rgba(125, 211, 252, 0.26);
+  border-radius: 6px;
+  background: rgba(3, 9, 18, 0.66);
+  padding: 7px 10px;
+  color: #dbeafe;
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.babylon-stage-topline strong {
+  color: color-mix(in srgb, var(--theme-accent, #67e8f9) 84%, #ffffff);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--theme-accent, #67e8f9) 34%, transparent);
+}
+
+.babylon-stage {
+  width: 100%;
+  height: 100%;
+  min-height: clamp(260px, 38vh, 430px);
+  display: block;
+  outline: none;
+  touch-action: none;
+}
+
+.babylon-stage-fallback {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  z-index: 3;
+  max-width: calc(100% - 28px);
+  border: 1px solid rgba(125, 211, 252, 0.22);
+  border-radius: 999px;
+  background: rgba(3, 9, 18, 0.72);
+  color: #bae6fd;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
 .action-panel {
   max-height: none;
   overflow: auto;
