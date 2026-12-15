@@ -55,6 +55,26 @@ button {
   touch-action: manipulation;
   text-shadow: 0 1px 8px rgba(6, 182, 212, 0.4);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 10px 24px rgba(0, 0, 0, 0.28), 0 0 18px rgba(34, 211, 238, 0.24);
+  transition: transform 140ms ease, filter 140ms ease, border-color 140ms ease, box-shadow 180ms ease;
+}
+
+button:not(:disabled):hover {
+  transform: translateY(-2px);
+  filter: brightness(1.1) saturate(1.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 14px 30px rgba(0, 0, 0, 0.34), 0 0 24px rgba(34, 211, 238, 0.34);
+}
+
+button:not(:disabled):active {
+  transform: translateY(1px) scale(0.985);
+  filter: brightness(0.96);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #facc15;
+  outline-offset: 3px;
 }
 
 button.secondary {
@@ -727,6 +747,23 @@ select {
   color: #f8fafc;
   padding: 8px 12px;
   box-shadow: 0 10px 28px rgba(16, 35, 59, 0.12);
+  position: relative;
+  overflow: hidden;
+}
+
+.turn-spotlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.16) 48%, transparent 64%);
+  transform: translateX(-120%);
+  animation: aw-command-sweep 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.turn-spotlight.is-your-turn {
+  border-color: #facc15;
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.18), 0 0 28px rgba(250, 204, 21, 0.18);
 }
 
 .turn-spotlight span,
@@ -985,6 +1022,37 @@ select {
   overflow: auto;
 }
 
+.action-brief {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 10px;
+  border: 1px solid rgba(125, 211, 252, 0.34);
+  border-left: 4px solid var(--theme-accent, #22d3ee);
+  border-radius: 7px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--theme-accent, #22d3ee) 14%, rgba(3, 9, 18, 0.92)), rgba(3, 9, 18, 0.84));
+  padding: 10px 11px;
+}
+
+.action-brief span {
+  color: color-mix(in srgb, var(--theme-accent, #67e8f9) 84%, #fff);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+}
+
+.action-brief strong {
+  color: #f8fafc;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.action-brief.is-your-turn {
+  border-color: rgba(250, 204, 21, 0.56);
+  border-left-color: #facc15;
+  animation: aw-command-pulse 2.2s ease-in-out infinite;
+}
+
 .fight-action-panel {
   position: sticky;
   top: 8px;
@@ -1220,6 +1288,7 @@ select {
   font-weight: 800;
   line-height: 1.35;
   cursor: pointer;
+  animation: aw-toast-arrive 260ms cubic-bezier(.2,.8,.2,1) both;
 }
 
 .status {
@@ -1241,6 +1310,12 @@ select {
   border-radius: 8px;
   background: rgba(8, 13, 23, 0.56);
   padding: 8px;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.battle-read.is-your-turn {
+  border-color: color-mix(in srgb, var(--theme-accent, #22d3ee) 72%, #facc15);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--theme-accent, #22d3ee) 18%, transparent);
 }
 
 .battle-read div,
@@ -2327,6 +2402,76 @@ select {
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--theme-accent, #22d3ee) 20%, rgba(8, 13, 23, 0.8)), rgba(3, 9, 18, 0.82)) !important;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent, #22d3ee) 26%, transparent), 0 0 24px color-mix(in srgb, var(--theme-accent, #22d3ee) 24%, transparent) !important;
+}
+
+.play-card[data-selected="true"] {
+  animation: aw-card-lock 320ms cubic-bezier(.2,.9,.2,1) both;
+}
+
+.game-page .lane-target {
+  animation: aw-lane-ready 1.45s ease-in-out infinite;
+}
+
+.faction-card {
+  position: relative;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 180ms ease;
+}
+
+.faction-card:not(:disabled):hover {
+  transform: translateY(-3px);
+  border-color: var(--theme-accent, #22d3ee) !important;
+}
+
+.faction-card.selected::after {
+  content: "Selected";
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  border-radius: 999px;
+  background: #facc15;
+  color: #151009;
+  padding: 4px 7px;
+  font-size: 9px;
+  font-weight: 1000;
+  letter-spacing: .8px;
+  text-transform: uppercase;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.34);
+}
+
+@keyframes aw-command-sweep {
+  0%, 56% { transform: translateX(-120%); }
+  82%, 100% { transform: translateX(120%); }
+}
+
+@keyframes aw-command-pulse {
+  0%, 100% { box-shadow: 0 0 0 rgba(250, 204, 21, 0); }
+  50% { box-shadow: 0 0 22px rgba(250, 204, 21, 0.16); }
+}
+
+@keyframes aw-toast-arrive {
+  from { opacity: 0; transform: translate(-50%, -14px) scale(.97); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@keyframes aw-card-lock {
+  0% { transform: translateY(0) scale(1); }
+  55% { transform: translateY(-9px) scale(1.045); }
+  100% { transform: translateY(-4px) scale(1.025); }
+}
+
+@keyframes aw-lane-ready {
+  0%, 100% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--theme-accent, #22d3ee) 22%, transparent), 0 0 14px transparent !important; }
+  50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-accent, #22d3ee) 24%, transparent), 0 0 28px color-mix(in srgb, var(--theme-accent, #22d3ee) 30%, transparent) !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .lane,
