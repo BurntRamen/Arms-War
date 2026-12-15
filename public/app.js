@@ -1455,12 +1455,19 @@ function lobbyScreen() {
 
 function phaseLabel(room) {
   const labels = {
+    lobby: "Choose a faction and ready up",
+    turnStart: "Roll the action die",
+    chooseAction: "Choose the rolled action",
     action: "Roll and choose an action",
     payment: "Collect and pay",
+    event: "Resolve the event",
+    craft: "Craft from your side deck",
+    burn: "Burn from your main deck",
     fightBet: "Set the fight wager",
     fightPlace: "Place lane cards",
     fightAbility: "Commander abilities",
-    fightResults: "Review lane results"
+    fightResults: "Review lane results",
+    gameOver: "Battle complete"
   };
   return labels[room.phase] || room.phase;
 }
@@ -1494,12 +1501,27 @@ function nextStepText(room) {
 function battleRead(room) {
   const me = room.players?.[room.you];
   const activePlayers = joinedPlayers(room).filter((player) => !player.fightConceded).length;
-  return `<section class="battle-read">
+  const yourTurn = me && room.activePlayer === me.seat;
+  return `<section class="battle-read ${yourTurn ? "is-your-turn" : "is-waiting"}" data-phase="${escapeHtml(room.phase)}">
     <div><span>Now</span><strong>${phaseLabel(room)}</strong></div>
     <div><span>Your gold</span><strong>${me ? me.gold : "-"}</strong></div>
     <div><span>Fight pot</span><strong>${room.fight?.pot ?? "-"}</strong></div>
     <div><span>Still fighting</span><strong>${activePlayers || joinedPlayers(room).length}</strong></div>
     <p>${escapeHtml(nextStepText(room))}</p>
+  </section>`;
+}
+
+function actionBrief(room) {
+  const me = room.players?.[room.you];
+  const yourTurn = me && room.activePlayer === me.seat;
+  const heading = room.phase === "gameOver"
+    ? "Battle complete"
+    : yourTurn
+      ? "Your decision"
+      : "Table update";
+  return `<section class="action-brief ${yourTurn ? "is-your-turn" : "is-waiting"}" aria-live="polite">
+    <span>${heading}</span>
+    <strong>${escapeHtml(nextStepText(room))}</strong>
   </section>`;
 }
 
@@ -1523,8 +1545,9 @@ function game() {
   const room = state.room;
   const fightActive = ["fightBet", "fightPlace", "fightAbility", "fightResults"].includes(room.phase);
   const activePlayer = room.players[room.activePlayer];
-  const turnSpotlight = room.phase !== "lobby" && activePlayer ? `<section class="turn-spotlight">
-    <span>Current Turn</span><strong>Player ${activePlayer.seat}: ${escapeHtml(activePlayer.name)}</strong>
+  const activeIsYou = activePlayer && activePlayer.seat === room.you;
+  const turnSpotlight = room.phase !== "lobby" && activePlayer ? `<section class="turn-spotlight ${activeIsYou ? "is-your-turn" : "is-waiting"}" aria-live="polite">
+    <span>${activeIsYou ? "Your turn" : "Current turn"}</span><strong>${activeIsYou ? escapeHtml(activePlayer.name) : `Player ${activePlayer.seat}: ${escapeHtml(activePlayer.name)}`}</strong>
   </section>` : "";
   const playArea = `<section class="game-grid ${fightActive ? "fight-game-grid" : ""}">
       <div class="panel table-panel">
@@ -1534,6 +1557,7 @@ function game() {
       </div>
       <aside class="panel action-panel ${fightActive ? "fight-action-panel" : ""}">
         <h2>Action</h2>
+        ${actionBrief(room)}
         ${controls()}
         ${paymentTrailPanel(room)}
         <h2 style="margin-top:18px">Log</h2>
@@ -1558,7 +1582,7 @@ function game() {
     ${state.error ? `<div class="error">${escapeHtml(state.error)}</div>` : ""}
     <section class="status game-status">
       <div class="pill"><span>Turn</span><strong>${room.turn || "Lobby"}</strong></div>
-      <div class="pill"><span>Phase</span><strong>${room.phase}</strong></div>
+      <div class="pill"><span>Phase</span><strong>${escapeHtml(phaseLabel(room))}</strong></div>
       <div class="pill"><span>Active</span><strong>P${room.activePlayer}</strong></div>
       <div class="pill"><span>Roll</span><strong>${room.actionRoll || "-"}</strong></div>
       <div class="pill"><span>Multiplayer</span><strong>${state.streamConnected ? "Live" : "Syncing"}</strong></div>
