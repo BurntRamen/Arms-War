@@ -274,6 +274,7 @@ const FACTIONS = {
   rumin: {
     id: "rumin",
     name: "Rumin",
+    abilityFamily: "rumin",
     commander: {
       name: "Kaiser, the Jewel",
       image: "/assets/factions/rumin-commander.jpg",
@@ -288,6 +289,7 @@ const FACTIONS = {
   sheen: {
     id: "sheen",
     name: "Sheen",
+    abilityFamily: "sheen",
     commander: {
       name: "Munchu, the Eye",
       image: "/assets/factions/sheen-commander.jpg",
@@ -302,6 +304,7 @@ const FACTIONS = {
   frumo: {
     id: "frumo",
     name: "Frumo",
+    abilityFamily: "frumo",
     commander: {
       name: "Lord Captain Polea",
       image: "/assets/factions/frumo-commander.jpg",
@@ -316,6 +319,7 @@ const FACTIONS = {
   bizi: {
     id: "bizi",
     name: "Bizi",
+    abilityFamily: "bizi",
     commander: {
       name: "Focus, Conductor of Progress",
       image: "/assets/factions/bizi-commander.jpg",
@@ -328,6 +332,58 @@ const FACTIONS = {
     }
   }
 };
+
+const EXPANDED_FACTION_SPECS = [
+  ["mekan", "Mekan", "Allegro, Celebrator of Life", "San Mikal, Burial Ground", "rumin"],
+  ["jali", "Jali", "Watane", "Katana, Floating City", "frumo"],
+  ["gracus", "Gracus", "Epicura, Voice of the Arena", "Athun, Coastline of Giants", "bizi"],
+  ["indela", "Indela", "Katel, Magus Operandi", "Kashi, Academy of Omens", "sheen"],
+  ["ingles", "Ingles", "Queen Victoria Ashbourne", "Ashbourne", "rumin"],
+  ["mercaw", "Mercaw", "Gerrick Warclaw", "Accord Spire", "frumo"],
+  ["mtano", "M'Tano", "Rainkeeper Amari", "Mawingu Terraces", "sheen"],
+  ["russo", "Russo", "Warden Irina Volkov", "Novaya Hearth", "rumin"],
+  ["khevar", "Khejari", "Pharaoh Atenkar", "Iru-Nemeth", "bizi"],
+  ["vardun", "Varkyn", "Ulfrik Ironjaw", "Skeldheim", "rumin"],
+  ["qhantari", "Qhantari", "Courier-General Amaru", "The High Storehouse", "bizi"],
+  ["sahravi", "Sahravi", "Commander Naya", "Sahra Gate", "frumo"],
+  ["intari", "Intari", "Sapa Intar", "Intiray", "sheen"],
+  ["thalassari", "Thalassari", "King Hiramor", "Tyrassa", "frumo"],
+  ["zynarth", "Zynarth", "Broodmother Zalara", "Brood Nest", "sheen"],
+  ["astral-vanguard", "Astral Vanguard", "High Marshal Alden", "Vanguard Outpost", "bizi"],
+  ["voltari", "Voltari", "Stormlord Veyra", "Voltara Skyhold", "bizi"],
+  ["xendra", "XenDra", "Elias Varen, Final Conduit", "The Deep Currents", "sheen"],
+  ["morphlings", "The Continuants", "Captain Ilyra Vale, Keeper of the First Shape", "The Refuge of Returning Light", "frumo"]
+];
+
+const FAMILY_COPY = {
+  rumin: {
+    commander: "Once per fight, reveal the top card of your main deck and give one of your cards half its value, rounded down.",
+    city: "Your cards of the same suit get +2 while you have at least two cards of that suit."
+  },
+  sheen: {
+    commander: "Once per fight, reveal the top card of your main deck and reduce any card by half its value, rounded down.",
+    city: "While you have initiative, your cards with value 10 or higher get +2."
+  },
+  frumo: {
+    commander: "Once per fight, swap two cards you control. Both cards get +1 for the fight.",
+    city: "Your consecutive-value cards get +2."
+  },
+  bizi: {
+    commander: "Playing cards builds acceleration. Once per fight, spend 1 acceleration to permanently improve one card by +1.",
+    city: "When your three lanes show three different suits, your cards get +2."
+  }
+};
+
+for (const [id, name, commanderName, cityName, abilityFamily] of EXPANDED_FACTION_SPECS) {
+  const family = FACTIONS[abilityFamily];
+  FACTIONS[id] = {
+    id,
+    name,
+    abilityFamily,
+    commander: { name: commanderName, image: family.commander.image, text: FAMILY_COPY[abilityFamily].commander },
+    city: { name: cityName, image: family.city.image, text: FAMILY_COPY[abilityFamily].city }
+  };
+}
 
 function id(prefix = "") {
   return `${prefix}${crypto.randomBytes(5).toString("hex")}`;
@@ -1139,7 +1195,7 @@ function placeFightCard(room, player, lane, cardId) {
   if (index < 0) throw new Error("Choose one of your fight cards.");
   const [card] = player.fightCards.splice(index, 1);
   player.fightLanes[lane] = card;
-  if (player.factionId === "bizi") {
+  if (FACTIONS[player.factionId]?.abilityFamily === "bizi") {
     player.accelerationCounters += 1;
   }
   log(room, `${player.name} placed a fight card in lane ${lane + 1}.`);
@@ -1259,7 +1315,11 @@ function useCommanderAbility(room, player, body) {
   if (player.commanderUsed) throw new Error("You already used your commander this fight.");
   if (player.commanderPassed) throw new Error("You already passed your commander ability.");
 
-  if (player.factionId === "rumin") {
+  const faction = FACTIONS[player.factionId];
+  const abilityFamily = faction?.abilityFamily;
+  const commanderName = faction?.commander?.name || "Commander";
+
+  if (abilityFamily === "rumin") {
     const lane = Number(body.lane);
     const target = getLaneCard(room, player.seat, lane);
     if (!target) throw new Error("Choose one of your cards in play.");
@@ -1268,14 +1328,14 @@ function useCommanderAbility(room, player, body) {
     player.commanderUsed = true;
     recordFightPayment(room, player, {
       type: "commander",
-      ability: "Kaiser, the Jewel",
+      ability: commanderName,
       card: power.reveal,
       amount: power.amount,
       lane,
       label: `${player.name} revealed ${cardLabel(power.reveal)} to give lane ${lane + 1} +${power.amount}.`
     });
-    log(room, `${player.name} used Kaiser on lane ${lane + 1}, revealing ${cardLabel(power.reveal)} for +${power.amount}.`);
-  } else if (player.factionId === "sheen") {
+    log(room, `${player.name} used ${commanderName} on lane ${lane + 1}, revealing ${cardLabel(power.reveal)} for +${power.amount}.`);
+  } else if (abilityFamily === "sheen") {
     const targetSeat = Number(body.targetSeat);
     const lane = Number(body.lane);
     const target = getLaneCard(room, targetSeat, lane);
@@ -1285,15 +1345,15 @@ function useCommanderAbility(room, player, body) {
     player.commanderUsed = true;
     recordFightPayment(room, player, {
       type: "commander",
-      ability: "Munchu, the Eye",
+      ability: commanderName,
       card: power.reveal,
       amount: -power.amount,
       lane,
       targetSeat,
       label: `${player.name} revealed ${cardLabel(power.reveal)} to give Player ${targetSeat} lane ${lane + 1} -${power.amount}.`
     });
-    log(room, `${player.name} used Emperor Nu on Player ${targetSeat} lane ${lane + 1}, revealing ${cardLabel(power.reveal)} for -${power.amount}.`);
-  } else if (player.factionId === "frumo") {
+    log(room, `${player.name} used ${commanderName} on Player ${targetSeat} lane ${lane + 1}, revealing ${cardLabel(power.reveal)} for -${power.amount}.`);
+  } else if (abilityFamily === "frumo") {
     const laneA = Number(body.laneA);
     const laneB = Number(body.laneB);
     if (laneA === laneB || laneA < 0 || laneA > 2 || laneB < 0 || laneB > 2) throw new Error("Choose two different lanes.");
@@ -1304,13 +1364,13 @@ function useCommanderAbility(room, player, body) {
     player.commanderUsed = true;
     recordFightPayment(room, player, {
       type: "commander",
-      ability: "Lord Captain Polea",
+      ability: commanderName,
       laneA,
       laneB,
       label: `${player.name} swapped lanes ${laneA + 1} and ${laneB + 1}; both cards gained +1.`
     });
-    log(room, `${player.name} used Lord Commander Polea to swap lanes ${laneA + 1} and ${laneB + 1}. Both cards get +1.`);
-  } else if (player.factionId === "bizi") {
+    log(room, `${player.name} used ${commanderName} to swap lanes ${laneA + 1} and ${laneB + 1}. Both cards get +1.`);
+  } else if (abilityFamily === "bizi") {
     const lane = Number(body.lane);
     const target = getLaneCard(room, player.seat, lane);
     if (!target) throw new Error("Choose one of your cards in play.");
@@ -1321,12 +1381,12 @@ function useCommanderAbility(room, player, body) {
     player.commanderUsed = true;
     recordFightPayment(room, player, {
       type: "commander",
-      ability: "Focus, Conductor of Progress",
+      ability: commanderName,
       amount: 1,
       lane,
       label: `${player.name} spent 1 acceleration counter to improve lane ${lane + 1}.`
     });
-    log(room, `${player.name} used Focus on lane ${lane + 1}. That card gets +1 base value.`);
+    log(room, `${player.name} used ${commanderName} on lane ${lane + 1}. That card gets +1 base value.`);
   } else {
     throw new Error("Choose a faction before using a commander.");
   }
@@ -1430,32 +1490,32 @@ function cityBonus(room, player, lane) {
   let amount = 0;
   const notes = [];
 
-  if (faction.id === "rumin") {
+  if (faction.abilityFamily === "rumin") {
     const sameSuitCount = cards.filter((c) => c.suit === card.suit).length;
     if (sameSuitCount >= 2) {
       amount += 2;
-      notes.push("Rumi +2");
+      notes.push(`${faction.city.name} +2`);
     }
   }
 
-  if (faction.id === "sheen" && room.activePlayer === player.seat && card.value >= 10) {
+  if (faction.abilityFamily === "sheen" && room.activePlayer === player.seat && card.value >= 10) {
     amount += 2;
-    notes.push("Beli +2");
+    notes.push(`${faction.city.name} +2`);
   }
 
-  if (faction.id === "frumo") {
+  if (faction.abilityFamily === "frumo") {
     const hasConsecutive = cards.some((other) => other.id !== card.id && Math.abs(other.value - card.value) === 1);
     if (hasConsecutive) {
       amount += 2;
-      notes.push("Ristus +2");
+      notes.push(`${faction.city.name} +2`);
     }
   }
 
-  if (faction.id === "bizi") {
+  if (faction.abilityFamily === "bizi") {
     const suits = new Set(cards.map((c) => c.suit));
     if (cards.length === 3 && suits.size === 3) {
       amount += 2;
-      notes.push("Constanti +2");
+      notes.push(`${faction.city.name} +2`);
     }
   }
 

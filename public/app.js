@@ -77,7 +77,8 @@ function factionStageColors(factionId = "neutral") {
     bizi: { accent: "#facc15", second: "#38d6ff", ground: "#19143a" },
     neutral: { accent: "#38d6ff", second: "#a78bfa", ground: "#07111f" }
   };
-  return colors[factionId] || colors.neutral;
+  const family = state.room?.factions?.find((faction) => faction.id === factionId)?.abilityFamily;
+  return colors[factionId] || colors[family] || colors.neutral;
 }
 
 const MENU_FACTIONS = [
@@ -106,6 +107,38 @@ const MENU_FACTIONS = [
     city: { name: "Constanti, Technology Hub", image: "/assets/factions/bizi-city.jpg" }
   }
 ];
+
+const EXPANDED_MENU_FACTIONS = [
+  ["mekan", "Mekan", "Allegro, Celebrator of Life", "San Mikal, Burial Ground", "rumin"],
+  ["jali", "Jali", "Watane", "Katana, Floating City", "frumo"],
+  ["gracus", "Gracus", "Epicura, Voice of the Arena", "Athun, Coastline of Giants", "bizi"],
+  ["indela", "Indela", "Katel, Magus Operandi", "Kashi, Academy of Omens", "sheen"],
+  ["ingles", "Ingles", "Queen Victoria Ashbourne", "Ashbourne", "rumin"],
+  ["mercaw", "Mercaw", "Gerrick Warclaw", "Accord Spire", "frumo"],
+  ["mtano", "M'Tano", "Rainkeeper Amari", "Mawingu Terraces", "sheen"],
+  ["russo", "Russo", "Warden Irina Volkov", "Novaya Hearth", "rumin"],
+  ["khevar", "Khejari", "Pharaoh Atenkar", "Iru-Nemeth", "bizi"],
+  ["vardun", "Varkyn", "Ulfrik Ironjaw", "Skeldheim", "rumin"],
+  ["qhantari", "Qhantari", "Courier-General Amaru", "The High Storehouse", "bizi"],
+  ["sahravi", "Sahravi", "Commander Naya", "Sahra Gate", "frumo"],
+  ["intari", "Intari", "Sapa Intar", "Intiray", "sheen"],
+  ["thalassari", "Thalassari", "King Hiramor", "Tyrassa", "frumo"],
+  ["zynarth", "Zynarth", "Broodmother Zalara", "Brood Nest", "sheen"],
+  ["astral-vanguard", "Astral Vanguard", "High Marshal Alden", "Vanguard Outpost", "bizi"],
+  ["voltari", "Voltari", "Stormlord Veyra", "Voltara Skyhold", "bizi"],
+  ["xendra", "XenDra", "Elias Varen, Final Conduit", "The Deep Currents", "sheen"],
+  ["morphlings", "The Continuants", "Captain Ilyra Vale, Keeper of the First Shape", "The Refuge of Returning Light", "frumo"]
+];
+
+for (const [id, name, commanderName, cityName, family] of EXPANDED_MENU_FACTIONS) {
+  MENU_FACTIONS.push({
+    id,
+    name,
+    abilityFamily: family,
+    commander: { name: commanderName, image: `/assets/factions/${family}-commander.jpg` },
+    city: { name: cityName, image: `/assets/factions/${family}-city.jpg` }
+  });
+}
 
 const CAMPAIGN_CHAPTERS = {
   rumin: {
@@ -1330,18 +1363,21 @@ function fightControls(room, me) {
       const pending = pendingCommanderPlayers(room).filter((player) => player.seat !== me.seat);
       return `<p>Your commander choice is locked. ${aiWaitingText(pending, "Waiting for the remaining players to use or pass commander abilities.")}</p>`;
     }
-    if (me.factionId === "rumin") {
-      return `<p>Kaiser: choose one of your lanes to buff from the top card of your main deck.</p>
+    const faction = room.factions.find((entry) => entry.id === me.factionId);
+    const abilityFamily = faction?.abilityFamily || me.factionId;
+    const commanderName = faction?.commander?.name || "Commander";
+    if (abilityFamily === "rumin") {
+      return `<p>${escapeHtml(commanderName)}: choose one of your lanes to buff from the top card of your main deck.</p>
         <div class="row">${[0, 1, 2].map((lane) => `<button data-action="use-commander" data-lane="${lane}">Buff lane ${lane + 1}</button>`).join("")}
         <button class="secondary" data-action="pass-commander">Pass</button></div>`;
     }
-    if (me.factionId === "sheen") {
-      return `<p>Emperor Nu: choose any card in play to weaken from the top card of your main deck.</p>
+    if (abilityFamily === "sheen") {
+      return `<p>${escapeHtml(commanderName)}: choose any card in play to weaken from the top card of your main deck.</p>
         <div class="row">${joinedPlayers(room).flatMap((player) => [0, 1, 2].map((lane) => `<button data-action="use-commander" data-target-seat="${player.seat}" data-lane="${lane}">P${player.seat} lane ${lane + 1}</button>`)).join("")}
         <button class="secondary" data-action="pass-commander">Pass</button></div>`;
     }
-    if (me.factionId === "frumo") {
-      return `<p>Polea: swap two of your lanes. Both switched cards get +1.</p>
+    if (abilityFamily === "frumo") {
+      return `<p>${escapeHtml(commanderName)}: swap two of your lanes. Both switched cards get +1.</p>
         <div class="row">
           <select id="laneA"><option value="0">Lane 1</option><option value="1">Lane 2</option><option value="2">Lane 3</option></select>
           <select id="laneB"><option value="1">Lane 2</option><option value="0">Lane 1</option><option value="2">Lane 3</option></select>
@@ -1349,8 +1385,8 @@ function fightControls(room, me) {
           <button class="secondary" data-action="pass-commander">Pass</button>
         </div>`;
     }
-    if (me.factionId === "bizi") {
-      return `<p>Focus: spend 1 acceleration counter to give one of your cards +1 base value.</p>
+    if (abilityFamily === "bizi") {
+      return `<p>${escapeHtml(commanderName)}: spend 1 acceleration counter to give one of your cards +1 base value.</p>
         <div class="row">${[0, 1, 2].map((lane) => `<button data-action="use-commander" data-lane="${lane}">Improve lane ${lane + 1}</button>`).join("")}
         <button class="secondary" data-action="pass-commander">Pass</button></div>`;
     }

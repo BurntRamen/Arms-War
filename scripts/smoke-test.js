@@ -6,6 +6,11 @@ const path = require("path");
 const PORT = process.env.SMOKE_PORT || "4183";
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 const FACTIONS = ["rumin", "sheen", "frumo", "bizi"];
+const CANONICAL_FACTIONS = [
+  "rumin", "sheen", "frumo", "bizi", "mekan", "jali", "gracus", "indela", "ingles", "mercaw", "mtano",
+  "russo", "khevar", "vardun", "qhantari", "sahravi", "intari", "thalassari", "zynarth", "astral-vanguard",
+  "voltari", "xendra", "morphlings"
+];
 const DATA_FILE = path.join(os.tmpdir(), `arms-war-smoke-${Date.now()}.json`);
 
 function delay(ms) {
@@ -165,6 +170,10 @@ async function run() {
   await testCampaignMode();
 
   const created = await post("/api/create", { name: "Smoke One" });
+  const availableFactions = new Set(created.room.factions.map((faction) => faction.id));
+  for (const factionId of CANONICAL_FACTIONS) {
+    if (!availableFactions.has(factionId)) throw new Error(`Missing playable faction: ${factionId}`);
+  }
   const code = created.room.code;
   const players = [{ name: "Smoke One", token: created.token, seat: created.room.you }];
 
