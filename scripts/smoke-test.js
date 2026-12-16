@@ -185,6 +185,12 @@ async function run() {
   for (const [index, player] of players.entries()) {
     await post("/api/select-faction", { code, token: player.token, factionId: FACTIONS[index] });
   }
+  const themedRoom = await state(code, players[0].token);
+  for (const player of Object.values(themedRoom.players).filter(Boolean)) {
+    if (![...(player.mainDeck || []), ...(player.sideDeck || [])].every((card) => card.title && card.factionId === player.factionId)) {
+      throw new Error(`Faction card identity was not applied for ${player.factionId}.`);
+    }
+  }
   for (const player of players) {
     await post("/api/start", { code, token: player.token });
   }

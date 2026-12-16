@@ -385,6 +385,33 @@ for (const [id, name, commanderName, cityName, abilityFamily] of EXPANDED_FACTIO
   };
 }
 
+const FACTION_CARD_THEMES = {
+  rumin: ["Legion", "Forum", "Aquila", "Road"], sheen: ["Thorn", "Bloom", "Canopy", "Root"],
+  frumo: ["Corsair", "Tide", "Treasure", "Shoal"], bizi: ["Gear", "Spark", "Ledger", "Foundry"],
+  mekan: ["Reveler", "Memory", "Gilding", "Procession"], jali: ["Revenant", "Reflection", "Sky-River", "Floating Court"],
+  gracus: ["Arena", "Laurel", "Monument", "Coast Titan"], indela: ["Omen", "Concord", "Star Script", "Academy"],
+  ingles: ["Crown Guard", "Charter", "Rail Writ", "Ashbourne Works"], mercaw: ["Warclaw", "Pact", "Treaty Gold", "Accord Spire"],
+  mtano: ["Storm Heron", "Raincall", "Harvest", "Terrace"], russo: ["Snow Warden", "Hearth", "Redoubt", "Winter Works"],
+  khevar: ["Jackal Guard", "Weighed Heart", "Sun-Barge", "Testament"], vardun: ["Huscarl", "Oath", "Rune Hoard", "Longship"],
+  qhantari: ["Courier", "Balanced Scale", "Storehouse Bond", "Caravan"], sahravi: ["Dune Rider", "Cistern", "Caravan Gold", "Mirage"],
+  intari: ["Condor Guard", "Invocation", "Sun Disc", "Mountain Shrine"], thalassari: ["Cedar Marine", "Purple Sail", "Harbor Contract", "Tidecraft"],
+  zynarth: ["Brood Stalker", "Molting", "Nutrient", "Hive"], "astral-vanguard": ["Waygate Marine", "Concord", "Hybrid Signal", "Vanguard Post"],
+  voltari: ["Process Servitor", "Protocol", "Transfer Array", "Optimization"], xendra: ["Fracture Shape", "Resonance", "Borrowed Aspect", "Impossible Geometry"],
+  morphlings: ["Changed Vanguard", "Remembered Shape", "Refuge Graft", "Adaptation"]
+};
+
+function applyFactionCardIdentity(player) {
+  const faction = FACTIONS[player?.factionId];
+  const themes = FACTION_CARD_THEMES[player?.factionId];
+  if (!faction || !themes) return;
+  const suitIndex = { S: 0, H: 1, D: 2, C: 3 };
+  for (const card of [...(player.mainDeck || []), ...(player.sideDeck || []), ...(player.fightCards || []), ...(player.fightLanes || [])].filter(Boolean)) {
+    card.factionId = faction.id;
+    card.faction = faction.name;
+    card.title = `${themes[suitIndex[card.suit] ?? 0]} ${card.rank}`;
+  }
+}
+
 function id(prefix = "") {
   return `${prefix}${crypto.randomBytes(5).toString("hex")}`;
 }
@@ -720,9 +747,11 @@ function createCampaignRoom(name, factionId, chapterId) {
   const room = createRoom(name || "Campaign Player");
   const player = room.players[1];
   player.factionId = factionId;
+  applyFactionCardIdentity(player);
   player.readyToStart = true;
   const bot = createPlayer(2, chapter.opponentName, { isBot: true });
   bot.factionId = chapter.opponentFactionId;
+  applyFactionCardIdentity(bot);
   bot.campaignOpponent = opponentProfile;
   bot.readyToStart = true;
   room.players[2] = bot;
@@ -1930,6 +1959,7 @@ async function handleApi(req, res) {
       if (room.phase !== "lobby") throw new Error("Factions can only be chosen in the lobby.");
       if (!FACTIONS[body.factionId]) throw new Error("Choose one of the available factions.");
       player.factionId = body.factionId;
+      applyFactionCardIdentity(player);
       player.readyToStart = false;
       log(room, `${player.name} chose ${FACTIONS[body.factionId].name}.`);
     } else if (req.url === "/api/roll-action" && req.method === "POST") {

@@ -292,7 +292,7 @@ function suitSymbol(suit) {
 
 function cardLabel(card) {
   if (!card || card.hidden) return "Hidden";
-  return `${card.rank}${suitSymbol(card.suit)}`;
+  return `${card.rank}${suitSymbol(card.suit)}${card.title ? ` · ${card.title}` : ""}`;
 }
 
 function cardView(card, options = {}) {
@@ -309,6 +309,7 @@ function cardView(card, options = {}) {
     <div class="rank">${card.rank}</div>
     ${buff}
     <div class="suit">${suitSymbol(card.suit)}</div>
+    ${card.title ? `<div class="faction-card-title">${escapeHtml(card.title)}</div>` : ""}
   </button>`;
 }
 

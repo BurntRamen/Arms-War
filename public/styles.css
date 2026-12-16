@@ -1731,6 +1731,22 @@ select {
   align-self: flex-end;
 }
 
+.faction-card-title {
+  width: 100%;
+  margin-top: 3px;
+  color: #334155;
+  font-family: "Rajdhani", sans-serif;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+.play-card.red .faction-card-title {
+  color: #7f1d1d;
+}
+
 .buff {
   font-size: 14px;
   font-weight: 900;
