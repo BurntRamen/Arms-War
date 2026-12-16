@@ -1747,6 +1747,22 @@ select {
   color: #7f1d1d;
 }
 
+.faction-card-ability {
+  width: 100%;
+  color: #475569;
+  font-size: 7px;
+  line-height: 1.05;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.play-card.red .faction-card-ability {
+  color: #991b1b;
+}
+
 .buff {
   font-size: 14px;
   font-weight: 900;

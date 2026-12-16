@@ -187,7 +187,7 @@ async function run() {
   }
   const themedRoom = await state(code, players[0].token);
   for (const player of Object.values(themedRoom.players).filter(Boolean)) {
-    if (![...(player.mainDeck || []), ...(player.sideDeck || [])].every((card) => card.title && card.factionId === player.factionId)) {
+    if (![...(player.mainDeck || []), ...(player.sideDeck || [])].every((card) => card.title && card.ability && card.effectId && card.effectAmount && card.factionId === player.factionId)) {
       throw new Error(`Faction card identity was not applied for ${player.factionId}.`);
     }
   }

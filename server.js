@@ -400,15 +400,61 @@ const FACTION_CARD_THEMES = {
   morphlings: ["Changed Vanguard", "Remembered Shape", "Refuge Graft", "Adaptation"]
 };
 
+const FACTION_CARD_MECHANICS = {
+  rumin: ["formation", "initiative", "wealth", "sequence"], sheen: ["response", "high", "solitary", "low"],
+  frumo: ["sequence", "flank", "wealth", "initiative"], bizi: ["diverse", "technology", "even", "center"],
+  mekan: ["odd", "pair", "initiative", "high"], jali: ["response", "solitary", "pair", "flank"],
+  gracus: ["high", "center", "initiative", "odd"], indela: ["diverse", "response", "pair", "even"],
+  ingles: ["formation", "center", "technology", "high"], mercaw: ["pair", "sequence", "wealth", "response"],
+  mtano: ["response", "sequence", "even", "flank"], russo: ["formation", "low", "center", "response"],
+  khevar: ["pair", "high", "wealth", "solitary"], vardun: ["high", "initiative", "odd", "flank"],
+  qhantari: ["wealth", "diverse", "pair", "even"], sahravi: ["flank", "response", "sequence", "solitary"],
+  intari: ["diverse", "high", "initiative", "pair"], thalassari: ["sequence", "flank", "wealth", "even"],
+  zynarth: ["formation", "low", "odd", "sequence"], "astral-vanguard": ["diverse", "pair", "initiative", "response"],
+  voltari: ["technology", "even", "center", "diverse"], xendra: ["solitary", "response", "odd", "pair"],
+  morphlings: ["low", "sequence", "solitary", "response"]
+};
+
+const CARD_EFFECT_TEXT = {
+  formation: (amount) => `Formation — +${amount} while another friendly lane has this suit.`,
+  initiative: (amount) => `Advance — +${amount} while you have initiative.`,
+  response: (amount) => `Reprisal — +${amount} while an opponent has initiative.`,
+  wealth: (amount) => `Investment — +${amount} while you have at least ${amount * 5} gold.`,
+  technology: (amount) => `Engineered — +${amount} while you control at least ${amount} technology.`,
+  sequence: (amount) => `Sequence — +${amount} while beside a consecutive-value card.`,
+  diverse: (amount) => `Convergence — +${amount} when your three lanes show three suits.`,
+  pair: (amount) => `Echo — +${amount} while another friendly lane has this rank.`,
+  solitary: (amount) => `Independent — +${amount} if this is your only card of its suit.`,
+  high: (amount) => `Ascendant — +${amount} if this card's value is 10 or higher.`,
+  low: (amount) => `Underdog — +${amount} if this card's value is 7 or lower.`,
+  odd: (amount) => `Odd Rhythm — +${amount} if this card has an odd value.`,
+  even: (amount) => `Even Rhythm — +${amount} if this card has an even value.`,
+  center: (amount) => `Anchor — +${amount} in the center lane.`,
+  flank: (amount) => `Outflank — +${amount} in an outer lane.`
+};
+
+function cardEffectAmount(value) {
+  if (value >= 13) return 3;
+  if (value >= 8) return 2;
+  return 1;
+}
+
 function applyFactionCardIdentity(player) {
   const faction = FACTIONS[player?.factionId];
   const themes = FACTION_CARD_THEMES[player?.factionId];
   if (!faction || !themes) return;
   const suitIndex = { S: 0, H: 1, D: 2, C: 3 };
+  const mechanics = FACTION_CARD_MECHANICS[player.factionId];
   for (const card of [...(player.mainDeck || []), ...(player.sideDeck || []), ...(player.fightCards || []), ...(player.fightLanes || [])].filter(Boolean)) {
+    const index = suitIndex[card.suit] ?? 0;
+    const effectId = mechanics[index];
+    const effectAmount = cardEffectAmount(card.value);
     card.factionId = faction.id;
     card.faction = faction.name;
-    card.title = `${themes[suitIndex[card.suit] ?? 0]} ${card.rank}`;
+    card.title = `${themes[index]} ${card.rank}`;
+    card.effectId = effectId;
+    card.effectAmount = effectAmount;
+    card.ability = CARD_EFFECT_TEXT[effectId](effectAmount);
   }
 }
 
@@ -1511,6 +1557,34 @@ function campaignOpponentBonus(room, player, lane, cards) {
   return { amount, notes };
 }
 
+function factionCardBonus(room, player, lane, cards) {
+  const card = player.fightLanes[lane];
+  const amount = Number(card?.effectAmount) || 0;
+  if (!card?.effectId || !amount) return { amount: 0, notes: [] };
+  const otherCards = cards.filter((candidate) => candidate.id !== card.id);
+  const suitCount = cards.filter((candidate) => candidate.suit === card.suit).length;
+  const suits = new Set(cards.map((candidate) => candidate.suit));
+  let active = false;
+
+  if (card.effectId === "formation") active = suitCount >= 2;
+  else if (card.effectId === "initiative") active = room.activePlayer === player.seat;
+  else if (card.effectId === "response") active = room.activePlayer !== player.seat;
+  else if (card.effectId === "wealth") active = player.gold >= amount * 5;
+  else if (card.effectId === "technology") active = player.technologies >= amount;
+  else if (card.effectId === "sequence") active = otherCards.some((candidate) => Math.abs(candidate.value - card.value) === 1);
+  else if (card.effectId === "diverse") active = cards.length === 3 && suits.size >= 3;
+  else if (card.effectId === "pair") active = otherCards.some((candidate) => candidate.rank === card.rank);
+  else if (card.effectId === "solitary") active = suitCount === 1;
+  else if (card.effectId === "high") active = card.value >= 10;
+  else if (card.effectId === "low") active = card.value <= 7;
+  else if (card.effectId === "odd") active = card.value % 2 === 1;
+  else if (card.effectId === "even") active = card.value % 2 === 0;
+  else if (card.effectId === "center") active = lane === 1;
+  else if (card.effectId === "flank") active = lane === 0 || lane === 2;
+
+  return active ? { amount, notes: [`${card.title} +${amount}`] } : { amount: 0, notes: [] };
+}
+
 function cityBonus(room, player, lane) {
   const faction = getFaction(player);
   const card = player.fightLanes[lane];
@@ -1547,6 +1621,10 @@ function cityBonus(room, player, lane) {
       notes.push(`${faction.city.name} +2`);
     }
   }
+
+  const factionCard = factionCardBonus(room, player, lane, cards);
+  amount += factionCard.amount;
+  notes.push(...factionCard.notes);
 
   const campaign = campaignOpponentBonus(room, player, lane, cards);
   amount += campaign.amount;

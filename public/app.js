@@ -305,11 +305,13 @@ function cardView(card, options = {}) {
   const action = options.action ? ` data-action="${options.action}"` : "";
   const extra = options.extra || "";
   const buff = card.tempBuff ? `<div class="buff">${card.tempBuff > 0 ? "+" : ""}${card.tempBuff}</div>` : "";
-  return `<button class="play-card${red}" data-card-id="${card.id}"${action}${extra}>
+  const abilityTitle = card.ability ? ` title="${escapeHtml(card.ability)}" aria-label="${escapeHtml(`${card.title || card.name}. ${card.ability}`)}"` : "";
+  return `<button class="play-card${red}" data-card-id="${card.id}"${action}${extra}${abilityTitle}>
     <div class="rank">${card.rank}</div>
     ${buff}
     <div class="suit">${suitSymbol(card.suit)}</div>
     ${card.title ? `<div class="faction-card-title">${escapeHtml(card.title)}</div>` : ""}
+    ${card.ability ? `<div class="faction-card-ability">${escapeHtml(card.ability)}</div>` : ""}
   </button>`;
 }
 
